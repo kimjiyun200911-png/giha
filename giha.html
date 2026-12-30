@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3차원 광선-구 충돌 판별 실험실</title>
+  <title>3차원 광선-구 충돌 판별 실험실 (거리 h vs 반지름 r)</title>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -16,6 +16,7 @@
       --muted: #475569;
       --hit: #0f766e;
       --miss: #991b1b;
+      --perp: #7c3aed;
     }
 
     * {
@@ -60,6 +61,7 @@
       display: flex;
       gap: 8px;
       align-items: center;
+      flex-wrap: wrap;
     }
 
     button {
@@ -98,7 +100,7 @@
       grid-template-columns: 1.35fr 1fr;
       gap: 14px;
       padding: 14px;
-      max-width: 1520px;
+      max-width: 1560px;
       margin: 0 auto;
     }
 
@@ -125,6 +127,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .canvas-wrap {
@@ -231,7 +235,7 @@
     }
 
     .kpi .k-val {
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 700;
       color: var(--navy);
       margin-top: 2px;
@@ -288,7 +292,7 @@
       font-size: 11.5px;
       line-height: 1.5;
       white-space: pre-wrap;
-      max-height: 220px;
+      max-height: 230px;
       overflow-y: auto;
     }
 
@@ -318,13 +322,13 @@
 <body>
   <header>
     <div>
-      <h1>3차원 광선 추적(Ray Tracing) 충돌 판별 실험실</h1>
-      <p>P(t) = O + td (t &ge; 0) · (x-a)&sup2; + (y-b)&sup2; + (z-c)&sup2; = r&sup2; · r = d - 2(d&middot;n)n</p>
+      <h1>3차원 광선 추적(Ray Tracing) 충돌 판별 실험실 — 거리 비교(h vs r) 방식</h1>
+      <p>H = O + t_c·d̂ · h = ||C - H|| · Δ = √(r² - h²) · r = d̂ - 2(d̂·n)n</p>
     </div>
     <div class="toolbar">
-      <button type="button" class="secondary" id="presetCase1">케이스1: 정면충돌</button>
-      <button type="button" class="secondary" id="presetCase2">케이스2: 접점</button>
-      <button type="button" class="secondary" id="presetCase3">케이스3: 뒤쪽교차</button>
+      <button type="button" class="secondary" id="presetCase1">케이스1: h &lt; r 충돌</button>
+      <button type="button" class="secondary" id="presetCase2">케이스2: h = r 접함</button>
+      <button type="button" class="secondary" id="presetCase3">케이스3: 뒤쪽 교차</button>
       <button type="button" class="secondary" id="presetMulti">다중 구 실험</button>
       <button type="button" id="resetBtn">입력 초기화</button>
     </div>
@@ -334,13 +338,14 @@
     <div>
       <div class="card">
         <div class="card-title">
-          <span>3차원 공간 및 광선 경로 시각화</span>
+          <span>3차원 공간 및 광선·수선의 발(H) 시각화</span>
           <span id="viewAngles" style="font-weight:500;color:#475569;">yaw: 28° / pitch: 18°</span>
         </div>
         <div class="canvas-wrap">
           <canvas id="sceneCanvas" width="900" height="520"></canvas>
           <div class="legend">
             <span><i class="swatch" style="background:#1d4ed8;"></i>입사 광선 P(t)=O+td</span>
+            <span><i class="swatch" style="background:#7c3aed;"></i>수선 CH (거리 h)</span>
             <span><i class="swatch" style="background:#0f766e;"></i>법선벡터 n</span>
             <span><i class="swatch" style="background:#d97706;"></i>반사벡터 r</span>
             <span><i class="swatch" style="background:#dc2626;"></i>가장 먼저 충돌하는 구</span>
@@ -351,7 +356,7 @@
 
       <div class="card">
         <div class="card-title">
-          <span>구별 충돌 판별 결과 (O(N) 순차 검사)</span>
+          <span>구별 거리 비교 결과 (O(N) 순차 검사)</span>
           <span id="benchSummary" style="font-weight:600;color:#1d4ed8;">계산 횟수: 0</span>
         </div>
         <table>
@@ -360,10 +365,10 @@
               <th>ID</th>
               <th>중심 C</th>
               <th>r</th>
-              <th>판별식 D</th>
-              <th>유효 t</th>
-              <th>거리</th>
-              <th>상태</th>
+              <th>거리 h</th>
+              <th>수선의 발 H</th>
+              <th>유효 거리</th>
+              <th>판정 (h vs r)</th>
             </tr>
           </thead>
           <tbody id="resultsBody"></tbody>
@@ -394,6 +399,7 @@
           </div>
         </div>
         <div class="checkbox-row">
+          <label><input type="checkbox" id="showPerp" checked /> 수선 CH &amp; 수선의 발 H</label>
           <label><input type="checkbox" id="showNormal" checked /> 법선벡터 n</label>
           <label><input type="checkbox" id="showReflect" checked /> 반사벡터 r</label>
           <label><input type="checkbox" id="showRayLength" checked /> 광선 연장선</label>
@@ -410,15 +416,15 @@
       </div>
 
       <div class="card">
-        <div class="card-title"><span>수학적 계산 요약 (가장 가까운 충돌)</span></div>
+        <div class="card-title"><span>수학적 계산 요약 (가장 가까운 충돌 / 기준 구)</span></div>
         <div class="kpi-grid">
           <div class="kpi">
-            <div class="k-label">판별식 D = B&sup2; - 4AC&#8320;</div>
-            <div class="k-val" id="kpiD">-</div>
+            <div class="k-label">거리 h vs 반지름 r</div>
+            <div class="k-val" id="kpiHR">-</div>
           </div>
           <div class="kpi">
-            <div class="k-label">최소 양수 매개변수 t</div>
-            <div class="k-val" id="kpiT">-</div>
+            <div class="k-label">수선의 발 H 좌표</div>
+            <div class="k-val" id="kpiH">-</div>
           </div>
           <div class="kpi">
             <div class="k-label">교점 좌표 P</div>
@@ -478,38 +484,65 @@
     }
 
     function intersectRaySphere(O, d, C, r) {
-      const m = sub(O, C);
-      const A = dot(d, d);
-      if (A <= EPS) {
-        return { hit: false, reason: "방향벡터 크기 0", A, B: 0, C0: 0, D: null };
-      }
-      const B = 2 * dot(d, m);
-      const C0 = dot(m, m) - r * r;
-      const D = B * B - 4 * A * C0;
-
-      if (D < 0) {
-        return { hit: false, reason: "D < 0 (실근 없음)", A, B, C0, D };
+      const dLen = length(d);
+      if (dLen <= EPS) {
+        return { hit: false, reason: "방향벡터 크기 0", h: null, tc: null, H: null };
       }
 
-      const sqrtD = Math.sqrt(D);
-      const t1 = (-B - sqrtD) / (2 * A);
-      const t2 = (-B + sqrtD) / (2 * A);
+      // 1. 방향벡터 정규화 (단위벡터 dUnit)
+      const dUnit = scale(d, 1 / dLen);
 
-      let tHit = null;
-      if (t1 >= EPS) tHit = t1;
-      else if (t2 >= EPS) tHit = t2;
+      // 2. 중심 C에서 직선에 내린 수선의 발 H까지의 매개변수 tc (정사영)
+      const OC = sub(C, O);
+      const tc = dot(OC, dUnit);
+      const H = add(O, scale(dUnit, tc));
 
-      if (tHit === null) {
-        return { hit: false, reason: "t < 0 (광선 뒤쪽 교점)", A, B, C0, D, t1, t2 };
+      // 3. 구의 중심 C와 직선 사이의 거리 h 계산
+      const hVec = sub(C, H);
+      const h2 = dot(hVec, hVec);
+      const h = Math.sqrt(h2);
+
+      // 4. 거리 h와 반지름 r 비교
+      if (h > r + EPS) {
+        return { hit: false, reason: "h > r (만나지 않음)", tc, h, H, delta: null, dUnit };
       }
 
-      const P = add(O, scale(d, tHit));
-      const distance = tHit * Math.sqrt(A);
+      // 5. 피타고라스 정리로 수선의 발에서 교점까지의 거리 delta 계산
+      const delta = Math.sqrt(Math.max(0, r * r - h2));
+      const t1Dist = tc - delta;
+      const t2Dist = tc + delta;
+
+      // 6. 광선 조건(t >= 0) 적용: 가장 작은 양수 거리 선택
+      let dist = null;
+      if (t1Dist >= EPS) dist = t1Dist;
+      else if (t2Dist >= EPS) dist = t2Dist;
+
+      if (dist === null) {
+        return {
+          hit: false,
+          reason: "t < 0 (광선 뒤쪽)",
+          tc, h, H, delta,
+          t1Dist, t2Dist,
+          t1: t1Dist / dLen,
+          t2: t2Dist / dLen,
+          dUnit
+        };
+      }
+
+      const tHit = dist / dLen;
+      const P = add(O, scale(dUnit, dist));
       const n = normalize(sub(P, C));
-      const dUnit = normalize(d);
       const refl = normalize(sub(dUnit, scale(n, 2 * dot(dUnit, n))));
 
-      return { hit: true, reason: "충돌", A, B, C0, D, t1, t2, t: tHit, P, distance, n, refl };
+      return {
+        hit: true,
+        reason: Math.abs(h - r) < 1e-4 ? "접함 (h = r)" : "충돌 (h < r)",
+        tc, h, H, delta,
+        t1Dist, t2Dist,
+        t: tHit,
+        distance: dist,
+        P, n, refl, dUnit
+      };
     }
 
     function getRayInputs() {
@@ -688,6 +721,37 @@
       ctx.restore();
     }
 
+    function drawPerpendicular(sphere, res) {
+      if (!res.H) return;
+      const pC = project(sphere.center);
+      const pH = project(res.H);
+
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = "#7c3aed";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(pC.sx, pC.sy);
+      ctx.lineTo(pH.sx, pH.sy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 중심점 C 표시
+      ctx.fillStyle = "#475569";
+      ctx.beginPath();
+      ctx.arc(pC.sx, pC.sy, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 수선의 발 H 표시
+      ctx.fillStyle = "#7c3aed";
+      ctx.beginPath();
+      ctx.arc(pH.sx, pH.sy, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = "bold 11px sans-serif";
+      ctx.fillText(`H(${sphere.id})`, pH.sx + 6, pH.sy + 12);
+      ctx.restore();
+    }
+
     function update() {
       const { O, d } = getRayInputs();
       const t0 = performance.now();
@@ -697,7 +761,7 @@
       const rows = spheres.map(s => {
         testCount += 1;
         const res = intersectRaySphere(O, d, s.center, s.radius);
-        if (res.hit && (!closest || res.t < closest.res.t)) {
+        if (res.hit && (!closest || res.distance < closest.res.distance)) {
           closest = { sphere: s, res };
         }
         return { sphere: s, res };
@@ -715,11 +779,11 @@
         tr.innerHTML = `
           <td>${sphere.id}${isClosest ? " (최초)" : ""}</td>
           <td>${fmtVec(sphere.center, 1)}</td>
-          <td>${sphere.radius.toFixed(1)}</td>
-          <td>${res.D === null ? "-" : res.D.toFixed(2)}</td>
-          <td>${res.hit ? res.t.toFixed(3) : "-"}</td>
+          <td>${sphere.radius.toFixed(2)}</td>
+          <td>${res.h === null ? "-" : res.h.toFixed(3)}</td>
+          <td>${res.H ? fmtVec(res.H, 2) : "-"}</td>
           <td>${res.hit ? res.distance.toFixed(3) : "-"}</td>
-          <td>${res.hit ? "충돌" : res.reason}</td>
+          <td>${res.reason}</td>
         `;
         tbody.appendChild(tr);
       });
@@ -727,40 +791,49 @@
       document.getElementById("benchSummary").textContent =
         `객체 수 N=${spheres.length} · 계산 횟수=${testCount} · 소요=${elapsedMs} ms`;
 
-      // KPI 및 배지 갱신
+      // KPI 및 로그 갱신
       const badge = document.getElementById("hitBadge");
-      if (closest) {
-        badge.textContent = `충돌 (${closest.sphere.id})`;
-        badge.className = "status-badge status-hit";
-        document.getElementById("kpiD").textContent = closest.res.D.toFixed(3);
-        document.getElementById("kpiT").textContent = closest.res.t.toFixed(3);
-        document.getElementById("kpiP").textContent = fmtVec(closest.res.P, 2);
-        document.getElementById("kpiDistCount").textContent =
-          `${closest.res.distance.toFixed(2)} / ${testCount}회`;
+      const target = closest || rows[0];
 
+      if (closest) {
         const r = closest.res;
+        const s = closest.sphere;
+        badge.textContent = `충돌 (${s.id})`;
+        badge.className = "status-badge status-hit";
+        document.getElementById("kpiHR").textContent = `${r.h.toFixed(3)} / ${s.radius.toFixed(2)}`;
+        document.getElementById("kpiH").textContent = fmtVec(r.H, 2);
+        document.getElementById("kpiP").textContent = fmtVec(r.P, 2);
+        document.getElementById("kpiDistCount").textContent = `${r.distance.toFixed(2)} / ${testCount}회`;
+
         document.getElementById("stepLog").textContent =
-`[1] O = ${fmtVec(O, 2)}, d = ${fmtVec(d, 2)}, 대상 = ${closest.sphere.id}
-[2] A = d·d = ${r.A.toFixed(3)}
-    B = 2d·(O-C) = ${r.B.toFixed(3)}
-    C0 = ||O-C||^2 - r^2 = ${r.C0.toFixed(3)}
-[3] 판별식 D = B^2 - 4AC0 = ${r.D.toFixed(3)} (>= 0)
-[4] 근 후보 t1 = ${r.t1.toFixed(3)}, t2 = ${r.t2.toFixed(3)} -> 선택 t = ${r.t.toFixed(3)}
-[5] 교점 P = O + td = ${fmtVec(r.P, 3)}, 거리 = ${r.distance.toFixed(3)}
-[6] 법선 n = ${fmtVec(r.n, 3)}
-[7] 반사 r = d - 2(d·n)n = ${fmtVec(r.refl, 3)}`;
+`[1] O = ${fmtVec(O, 2)}, d = ${fmtVec(d, 2)}, d̂ = ${fmtVec(r.dUnit, 3)}
+[2] 대상 = ${s.id}, 중심 C = ${fmtVec(s.center, 2)}, 반지름 r = ${s.radius.toFixed(2)}
+[3] 수선의 발 매개변수 t_c = (C-O)·d̂ = ${r.tc.toFixed(3)}
+    수선의 발 H = O + t_c·d̂ = ${fmtVec(r.H, 3)}
+[4] 중심-직선 거리 h = ||C - H|| = ${r.h.toFixed(3)}  (${r.h <= s.radius + EPS ? "h <= r" : "h > r"})
+[5] 피타고라스 Δ = √(r² - h²) = ${r.delta.toFixed(3)}
+    거리 후보: t_c - Δ = ${r.t1Dist.toFixed(3)}, t_c + Δ = ${r.t2Dist.toFixed(3)}
+    선택된 최소 양수 거리 = ${r.distance.toFixed(3)} (원본 t = ${r.t.toFixed(3)})
+[6] 교점 P = ${fmtVec(r.P, 3)}
+[7] 법선 n = ${fmtVec(r.n, 3)}
+[8] 반사 r = d̂ - 2(d̂·n)n = ${fmtVec(r.refl, 3)}`;
       } else {
         badge.textContent = "미충돌";
         badge.className = "status-badge status-miss";
-        const firstD = rows[0]?.res.D;
-        document.getElementById("kpiD").textContent = firstD === null || firstD === undefined ? "-" : firstD.toFixed(3);
-        document.getElementById("kpiT").textContent = "-";
+        if (target && target.res.h !== null) {
+          document.getElementById("kpiHR").textContent = `${target.res.h.toFixed(3)} / ${target.sphere.radius.toFixed(2)}`;
+          document.getElementById("kpiH").textContent = fmtVec(target.res.H, 2);
+        } else {
+          document.getElementById("kpiHR").textContent = "-";
+          document.getElementById("kpiH").textContent = "-";
+        }
         document.getElementById("kpiP").textContent = "-";
         document.getElementById("kpiDistCount").textContent = `- / ${testCount}회`;
+
         document.getElementById("stepLog").textContent =
-`대상 구 ${spheres.length}개 모두 유효한 양수 교점(t >= ${EPS})이 없습니다.
-` + rows.map(({ sphere, res }) =>
-  `- ${sphere.id}: D = ${res.D === null ? "N/A" : res.D.toFixed(2)} (${res.reason})`
+`대상 구 ${spheres.length}개 모두 유효한 양수 교점(t >= ${EPS})이 없습니다.\n` +
+rows.map(({ sphere, res }) =>
+  `- ${sphere.id}: h=${res.h === null ? "N/A" : res.h.toFixed(3)}, r=${sphere.radius.toFixed(2)}, H=${res.H ? fmtVec(res.H, 2) : "N/A"} (${res.reason})`
 ).join("\n");
       }
 
@@ -768,7 +841,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       drawAxes();
 
-      const dUnit = normalize(d);
+      const showPerp = document.getElementById("showPerp").checked;
       const showRayLength = document.getElementById("showRayLength").checked;
       const showNormal = document.getElementById("showNormal").checked;
       const showReflect = document.getElementById("showReflect").checked;
@@ -781,10 +854,13 @@
       });
 
       // 광선 경로
-      const rayEndT = closest ? closest.res.t : (showRayLength ? 16 : 2);
-      if (length(d) > EPS) {
+      const dLen = length(d);
+      if (dLen > EPS) {
+        const dUnit = scale(d, 1 / dLen);
+        const rayDist = closest ? closest.res.distance : (showRayLength ? 16 : 3);
         const pStart = project(O);
-        const pEnd = project(add(O, scale(d, rayEndT)));
+        const pEnd = project(add(O, scale(dUnit, rayDist)));
+
         ctx.save();
         ctx.strokeStyle = "#1d4ed8";
         ctx.lineWidth = 2.6;
@@ -794,7 +870,7 @@
         ctx.stroke();
 
         if (showRayLength && closest) {
-          const pFar = project(add(O, scale(d, 18)));
+          const pFar = project(add(O, scale(dUnit, 18)));
           ctx.setLineDash([5, 5]);
           ctx.strokeStyle = "rgba(29, 78, 216, 0.4)";
           ctx.beginPath();
@@ -804,13 +880,20 @@
         }
         ctx.restore();
 
-        // 시작점 O
         const pO = project(O);
         ctx.fillStyle = "#0f294a";
         ctx.beginPath();
         ctx.arc(pO.sx, pO.sy, 4.5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.font = "bold 11px sans-serif";
         ctx.fillText("O", pO.sx + 6, pO.sy - 6);
+      }
+
+      // 수선의 발 H 및 수선 CH 표시
+      if (showPerp) {
+        rows.forEach(({ sphere, res }) => {
+          drawPerpendicular(sphere, res);
+        });
       }
 
       // 충돌점, 법선벡터, 반사벡터
@@ -820,6 +903,8 @@
         ctx.beginPath();
         ctx.arc(pHit.sx, pHit.sy, 5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.font = "bold 11px sans-serif";
+        ctx.fillText("P", pHit.sx + 6, pHit.sy - 6);
 
         if (showNormal) {
           drawArrow3D(closest.res.P, closest.res.n, 2.6, "#0f766e", 2.2);
@@ -833,8 +918,7 @@
         `yaw: ${(yaw * 180 / Math.PI).toFixed(0)}° / pitch: ${(pitch * 180 / Math.PI).toFixed(0)}°`;
     }
 
-    // 이벤트 연결
-    ["ox", "oy", "oz", "dx", "dy", "dz", "showNormal", "showReflect", "showRayLength"].forEach(id => {
+    ["ox", "oy", "oz", "dx", "dy", "dz", "showPerp", "showNormal", "showReflect", "showRayLength"].forEach(id => {
       document.getElementById(id).addEventListener("input", update);
     });
 
