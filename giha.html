@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>3차원 광선-구 충돌 판별 실험실 (거리 h vs 반지름 r)</title>
+  <title>3차원 광선 추적 알고리즘 분석실</title>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -322,8 +322,8 @@
 <body>
   <header>
     <div>
-      <h1>3차원 광선 추적(Ray Tracing) 충돌 판별 실험실 — 거리 비교(h vs r) 방식</h1>
-      <p>H = O + t_c·d̂ · h = ||C - H|| · Δ = √(r² - h²) · r = d̂ - 2(d̂·n)n</p>
+      <h1>3차원 광선 추적(Ray Tracing) 알고리즘 분석실</h1>
+      <p>방향 벡터로 직선의 방정식 생성 · 점과 직선 사이의 거리로 충돌 판별 · 교점 계산</p>
     </div>
     <div class="toolbar">
       <button type="button" class="secondary" id="presetCase1">케이스1: h &lt; r 충돌</button>
@@ -346,8 +346,6 @@
           <div class="legend">
             <span><i class="swatch" style="background:#1d4ed8;"></i>입사 광선 P(t)=O+td</span>
             <span><i class="swatch" style="background:#7c3aed;"></i>수선 CH (거리 h)</span>
-            <span><i class="swatch" style="background:#0f766e;"></i>법선벡터 n</span>
-            <span><i class="swatch" style="background:#d97706;"></i>반사벡터 r</span>
             <span><i class="swatch" style="background:#dc2626;"></i>가장 먼저 충돌하는 구</span>
             <span>드래그: 시점 회전 · 휠: 확대/축소</span>
           </div>
@@ -356,7 +354,7 @@
 
       <div class="card">
         <div class="card-title">
-          <span>구별 거리 비교 결과 (O(N) 순차 검사)</span>
+          <span>구별 충돌 판정 결과 (O(N) 순차 검사)</span>
           <span id="benchSummary" style="font-weight:600;color:#1d4ed8;">계산 횟수: 0</span>
         </div>
         <table>
@@ -400,9 +398,7 @@
         </div>
         <div class="checkbox-row">
           <label><input type="checkbox" id="showPerp" checked /> 수선 CH &amp; 수선의 발 H</label>
-          <label><input type="checkbox" id="showNormal" checked /> 법선벡터 n</label>
-          <label><input type="checkbox" id="showReflect" checked /> 반사벡터 r</label>
-          <label><input type="checkbox" id="showRayLength" checked /> 광선 연장선</label>
+          <label><input type="checkbox" id="showRayLength" checked /> 미충돌 시 광선 표시 길이</label>
         </div>
       </div>
 
@@ -435,7 +431,17 @@
             <div class="k-val" id="kpiDistCount">-</div>
           </div>
         </div>
-        <div class="card-title" style="margin-top:8px;"><span>단계별 계산 로그</span></div>
+        <div class="card-title" style="margin-top:8px;"><span>기하 교과 개념 적용</span></div>
+        <div class="kpi" style="margin-bottom:8px;">
+          <div class="k-label">방향 벡터로 만든 직선의 방정식</div>
+          <div class="k-val" id="lineEquation" style="font-size:12px;line-height:1.7;">x = Ox + dx·t, y = Oy + dy·t, z = Oz + dz·t</div>
+        </div>
+        <div class="kpi" style="margin-bottom:8px;">
+          <div class="k-label">점과 직선 사이의 거리 공식 (외적을 이용한 검산)</div>
+          <div class="k-val" id="crossDistance" style="font-size:12px;line-height:1.7;">h = |(C - O) × d̂| / |d̂|</div>
+        </div>
+        <div class="hint">수선의 발을 이용해 구한 거리 h와 외적 공식으로 구한 거리가 같은지 비교합니다.</div>
+        <div class="card-title" style="margin-top:12px;"><span>단계별 계산 로그</span></div>
         <div class="step-log" id="stepLog"></div>
       </div>
     </div>
@@ -501,10 +507,16 @@
       const hVec = sub(C, H);
       const h2 = dot(hVec, hVec);
       const h = Math.sqrt(h2);
+      const cross = [
+        OC[1] * dUnit[2] - OC[2] * dUnit[1],
+        OC[2] * dUnit[0] - OC[0] * dUnit[2],
+        OC[0] * dUnit[1] - OC[1] * dUnit[0]
+      ];
+      const hCross = length(cross);
 
       // 4. 거리 h와 반지름 r 비교
       if (h > r + EPS) {
-        return { hit: false, reason: "h > r (만나지 않음)", tc, h, H, delta: null, dUnit };
+        return { hit: false, reason: "h > r (만나지 않음)", tc, h, hCross, H, delta: null, dUnit };
       }
 
       // 5. 피타고라스 정리로 수선의 발에서 교점까지의 거리 delta 계산
@@ -521,7 +533,7 @@
         return {
           hit: false,
           reason: "t < 0 (광선 뒤쪽)",
-          tc, h, H, delta,
+          tc, h, hCross, H, delta,
           t1Dist, t2Dist,
           t1: t1Dist / dLen,
           t2: t2Dist / dLen,
@@ -531,8 +543,6 @@
 
       const tHit = dist / dLen;
       const P = add(O, scale(dUnit, dist));
-      const n = normalize(sub(P, C));
-      const refl = normalize(sub(dUnit, scale(n, 2 * dot(dUnit, n))));
 
       return {
         hit: true,
@@ -541,7 +551,7 @@
         t1Dist, t2Dist,
         t: tHit,
         distance: dist,
-        P, n, refl, dUnit
+        P, hCross, dUnit
       };
     }
 
@@ -769,6 +779,17 @@
 
       const elapsedMs = (performance.now() - t0).toFixed(3);
 
+      // 방향 벡터로 만든 직선의 방정식 표시
+      document.getElementById("lineEquation").textContent =
+        `x = ${O[0]} + (${d[0]})t,  y = ${O[1]} + (${d[1]})t,  z = ${O[2]} + (${d[2]})t  (t ≥ 0)`;
+
+      // 기준 구의 외적 거리 계산 결과 표시
+      const firstValid = rows.find(item => item.res.h !== null);
+      document.getElementById("crossDistance").textContent =
+        firstValid && firstValid.res.hCross !== undefined
+          ? `h = |(C - O) × d̂| = ${firstValid.res.hCross.toFixed(3)}  (수선의 발 방식: ${firstValid.res.h.toFixed(3)})`
+          : "방향 벡터의 크기가 0이므로 계산할 수 없습니다.";
+
       // 표 갱신
       const tbody = document.getElementById("resultsBody");
       tbody.innerHTML = "";
@@ -815,8 +836,8 @@
     거리 후보: t_c - Δ = ${r.t1Dist.toFixed(3)}, t_c + Δ = ${r.t2Dist.toFixed(3)}
     선택된 최소 양수 거리 = ${r.distance.toFixed(3)} (원본 t = ${r.t.toFixed(3)})
 [6] 교점 P = ${fmtVec(r.P, 3)}
-[7] 법선 n = ${fmtVec(r.n, 3)}
-[8] 반사 r = d̂ - 2(d̂·n)n = ${fmtVec(r.refl, 3)}`;
+[7] 외적 공식으로 계산한 거리 h = |(C-O) × d̂| = ${r.hCross.toFixed(3)}
+[8] 두 거리 계산 결과 비교: 수선의 발 방식 h = ${r.h.toFixed(3)}, 외적 방식 h = ${r.hCross.toFixed(3)}`;
       } else {
         badge.textContent = "미충돌";
         badge.className = "status-badge status-miss";
@@ -843,8 +864,6 @@ rows.map(({ sphere, res }) =>
 
       const showPerp = document.getElementById("showPerp").checked;
       const showRayLength = document.getElementById("showRayLength").checked;
-      const showNormal = document.getElementById("showNormal").checked;
-      const showReflect = document.getElementById("showReflect").checked;
 
       // 구 깊이순 정렬 후 그리기
       const sorted = [...rows].sort((a, b) => project(b.sphere.center).depth - project(a.sphere.center).depth);
@@ -869,15 +888,6 @@ rows.map(({ sphere, res }) =>
         ctx.lineTo(pEnd.sx, pEnd.sy);
         ctx.stroke();
 
-        if (showRayLength && closest) {
-          const pFar = project(add(O, scale(dUnit, 18)));
-          ctx.setLineDash([5, 5]);
-          ctx.strokeStyle = "rgba(29, 78, 216, 0.4)";
-          ctx.beginPath();
-          ctx.moveTo(pEnd.sx, pEnd.sy);
-          ctx.lineTo(pFar.sx, pFar.sy);
-          ctx.stroke();
-        }
         ctx.restore();
 
         const pO = project(O);
@@ -896,7 +906,7 @@ rows.map(({ sphere, res }) =>
         });
       }
 
-      // 충돌점, 법선벡터, 반사벡터
+      // 충돌점 표시
       if (closest) {
         const pHit = project(closest.res.P);
         ctx.fillStyle = "#dc2626";
@@ -906,19 +916,13 @@ rows.map(({ sphere, res }) =>
         ctx.font = "bold 11px sans-serif";
         ctx.fillText("P", pHit.sx + 6, pHit.sy - 6);
 
-        if (showNormal) {
-          drawArrow3D(closest.res.P, closest.res.n, 2.6, "#0f766e", 2.2);
-        }
-        if (showReflect) {
-          drawArrow3D(closest.res.P, closest.res.refl, 4.5, "#d97706", 2.4);
-        }
       }
 
       document.getElementById("viewAngles").textContent =
         `yaw: ${(yaw * 180 / Math.PI).toFixed(0)}° / pitch: ${(pitch * 180 / Math.PI).toFixed(0)}°`;
     }
 
-    ["ox", "oy", "oz", "dx", "dy", "dz", "showPerp", "showNormal", "showReflect", "showRayLength"].forEach(id => {
+    ["ox", "oy", "oz", "dx", "dy", "dz", "showPerp", "showRayLength"].forEach(id => {
       document.getElementById(id).addEventListener("input", update);
     });
 
